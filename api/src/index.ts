@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { requestLogFormat } from "./config/request-logging";
 import morgan from "morgan";
 import { validateEnvironment } from "./config/environment";
 // @ts-ignore
@@ -21,9 +22,7 @@ configureJwtStrategy(jwtSecret);
 const port = process.env.PORT || 7200;
 const app = express();
 
-app.use(
-  morgan(":method :url :status :res[content-length] - :response-time ms")
-);
+app.use(morgan(requestLogFormat));
 app.use(cors());
 app.use(AppRoutes);
 app.use(errorHandlingMiddleware);
