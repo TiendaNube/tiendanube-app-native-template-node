@@ -38,11 +38,10 @@ CLIENT_ID=
 # Your Partners Portal account email
 CLIENT_EMAIL=
 
-# In Developer Mode the value must be THE_SECRET
-# In Production environment the value must be the client_secret of your app
-SECRET_KEY=THE_SECRET
+# Set this to the app client secret from the Partner Portal.
+SECRET_KEY=
 ```
-> In Production environment, the value of the 'SECRET_KEY' must be the Client Secret (the same value of 'CLIENT_SECRET').
+The API checks the required variables before listening. For an isolated local test store using Developer Mode, explicitly set `NODE_ENV=development` and `SECRET_KEY=THE_SECRET`. For shared or deployed environments, use the app client secret.
 
 ## Authentication
 
