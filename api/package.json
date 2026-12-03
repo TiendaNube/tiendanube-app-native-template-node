@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test:unit": "node --require ts-node/register --test test/environment.test.cjs",
+    "test:unit": "node --require ts-node/register --test test/environment.test.cjs test/request-logging.test.cjs",
     "start:dev": "nodemon --watch 'src/**/*.ts' --watch './.env'"
   },
   "author": "",
