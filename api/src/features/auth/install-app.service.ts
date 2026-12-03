@@ -4,7 +4,7 @@ import { userRepository } from "@repository";
 import { TiendanubeAuthRequest, TiendanubeAuthInterface } from "@features/auth";
 
 class InstallAppService {
-  public async install(code: string): Promise<TiendanubeAuthInterface> {
+  public async install(code: string): Promise<void> {
     if (!code) {
       throw new BadRequestException("The authorization code not found");
     }
@@ -28,8 +28,6 @@ class InstallAppService {
 
     // Insert response of Authentication API at db.json file
     userRepository.save(authenticateResponse);
-
-    return authenticateResponse;
   }
 
   private async authenticateApp(

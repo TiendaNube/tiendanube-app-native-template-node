@@ -9,10 +9,9 @@ class AuthenticationController {
     next: NextFunction
   ): Promise<Response | void> {
     try {
-      const data = await InstallAppService.install(
-        req.query.code as string
-      );
-      return res.status(StatusCode.OK).json(data);
+      res.set("Cache-Control", "no-store");
+      await InstallAppService.install(req.query.code as string);
+      return res.status(StatusCode.OK).json({ installed: true });
     } catch (e) {
       return next(e);
     }
