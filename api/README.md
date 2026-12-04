@@ -60,7 +60,7 @@ To authenticate your app exclusively through the API Template, regardless of the
    - Goes to https://www.tiendanube.com/apps/{your_app_id}/authorize?state=csrf-code
    - User accepts.
 
-This will ensure that when the authentication process is triggered, the app will be redirected to the designated URL, including the necessary `code` query string. The `code` parameter is essential for constructing the body of the POST request to the `https://www.tiendanube.com/apps/authorize/token` authentication API. Upon successful authentication, the API will respond with an object that should be securely stored within the `credentials` property of the db.json file.
+This will ensure that when the authentication process is triggered, the app will be redirected to the designated URL, including the necessary `code` query string. The `code` parameter is essential for constructing the body of the POST request to the `https://www.tiendanube.com/apps/authorize/token` authentication API. The server saves the exchanged credentials in the repository. The installation callback returns HTTP 200 with `{"installed": true}` and `Cache-Control: no-store`.
 
 ## Using the API with an Existing Access Token
 

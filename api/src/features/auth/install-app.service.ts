@@ -4,7 +4,7 @@ import { userRepository } from "@repository";
 import { TiendanubeAuthRequest, TiendanubeAuthInterface } from "@features/auth";
 
 class InstallAppService {
-  public async install(code: string): Promise<TiendanubeAuthInterface> {
+  public async install(code: string): Promise<void> {
     if (!code) {
       throw new BadRequestException("The authorization code not found");
     }
@@ -18,18 +18,16 @@ class InstallAppService {
 
     const authenticateResponse = await this.authenticateApp(body);
 
-    // This condition will be true when the code has been used or is invalid.
-    if (authenticateResponse.error && authenticateResponse.error_description) {
+    if (authenticateResponse.error || !authenticateResponse.access_token) {
       throw new BadRequestException(
-        authenticateResponse.error as string,
+        authenticateResponse.error ||
+          "The authorization response is missing an access token",
         authenticateResponse.error_description
       );
     }
 
     // Insert response of Authentication API at db.json file
     userRepository.save(authenticateResponse);
-
-    return authenticateResponse;
   }
 
   private async authenticateApp(
