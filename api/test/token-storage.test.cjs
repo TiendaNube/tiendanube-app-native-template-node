@@ -9,15 +9,16 @@ const originalDirectory = process.cwd();
 const directory = mkdtempSync(path.join(tmpdir(), "native-token-test-"));
 process.env.TOKEN_ENCRYPTION_KEY = "b".repeat(64);
 process.chdir(directory);
+const { encryptToken, decryptToken } = require("../src/utils/token-cipher");
 writeFileSync("db.json", JSON.stringify({
   credentials: [
     { access_token: "legacy-secret-1", token_type: "bearer", scope: "write_products", user_id: 1 },
     { access_token: "legacy-secret-2", token_type: "bearer", scope: "write_products", user_id: 2 },
+    { access_token: encryptToken("moved-secret", "tiendanube:1"), token_type: "bearer", scope: "write_products", user_id: 3 },
   ],
 }), { mode: 0o644 });
 
 const { userRepository } = require("@repository");
-const { encryptToken, decryptToken } = require("../src/utils/token-cipher");
 
 after(() => {
   process.chdir(originalDirectory);
@@ -26,12 +27,19 @@ after(() => {
 
 const stored = () => JSON.parse(readFileSync("db.json", "utf8")).credentials;
 
+test("plaintext tokens and ciphertexts moved to another store are treated as missing", () => {
+  for (const id of [1, 2, 3]) {
+    assert.throws(() => userRepository.findOne(id), (error) => error.statusCode === 404);
+  }
+});
+
 test("legacy plaintext tokens are encrypted in place on startup", () => {
   userRepository.encryptLegacyCredentials();
   assert.doesNotMatch(readFileSync("db.json", "utf8"), /legacy-secret/);
   if (process.platform !== "win32") assert.equal(statSync("db.json").mode & 0o777, 0o600);
   assert.equal(userRepository.findOne(1).access_token, "legacy-secret-1");
   assert.equal(userRepository.findOne(2).access_token, "legacy-secret-2");
+  assert.throws(() => userRepository.findOne(3), (error) => error.statusCode === 404);
 });
 
 test("installation saves only an encrypted token and the allowlisted fields", () => {
@@ -46,18 +54,6 @@ test("installation saves only an encrypted token and the allowlisted fields", ()
   assert.match(saved.access_token, /^enc:v1:/);
   assert.equal(userRepository.findOne(1).access_token, "new-secret-1");
   assert.equal(userRepository.findOne(2).access_token, "legacy-secret-2");
-});
-
-test("a ciphertext moved to another store or tampered with is treated as missing", () => {
-  const credentials = stored();
-  const one = credentials.find((credential) => credential.user_id === 1);
-  writeFileSync("db.json", JSON.stringify({ credentials: [
-    { ...one, user_id: 3 },
-    { ...one, user_id: 4, access_token: "plaintext-token-not-migrated" },
-    ...credentials,
-  ] }));
-  assert.throws(() => userRepository.findOne(3), (error) => error.statusCode === 404);
-  assert.throws(() => userRepository.findOne(4), (error) => error.statusCode === 404);
 });
 
 test("tampered, truncated or wrong-key ciphertexts are rejected", () => {
