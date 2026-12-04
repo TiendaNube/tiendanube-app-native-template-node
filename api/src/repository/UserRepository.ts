@@ -1,32 +1,50 @@
-import jsonServer from "json-server";
+import fs from "fs";
 import path from "path";
 import low from "lowdb";
 import FileSync from "lowdb/adapters/FileSync";
 import { TiendanubeAuthInterface } from "@features/auth";
-import { HttpErrorException } from "@utils";
+import { HttpErrorException, encryptToken, decryptToken, isEncryptedToken } from "@utils";
 
 /**
  * this repository is temporary, please use real database to production mode
  */
 
-const userRepository = jsonServer.router(path.resolve("db.json"));
-
-const server = jsonServer.create();
-const middleware = jsonServer.defaults();
-
-server.use(middleware);
-server.use(userRepository);
-
 interface IDatabase {
   credentials: TiendanubeAuthInterface[];
 }
 
-const adapter = new FileSync<IDatabase>(path.resolve("db.json"));
+const databasePath = path.resolve("db.json");
+fs.closeSync(fs.openSync(databasePath, "a", 0o600));
+fs.chmodSync(databasePath, 0o600);
+const adapter = new FileSync<IDatabase>(databasePath);
 const database = low(adapter);
+database.defaults({ credentials: [] }).write();
+const tokenContext = (user_id?: number) => `tiendanube:${user_id}`;
+
+const toStoredCredential = (
+  { access_token, token_type, scope, user_id }: TiendanubeAuthInterface
+): TiendanubeAuthInterface => ({
+  access_token: typeof access_token === "string" && !isEncryptedToken(access_token)
+    ? encryptToken(access_token, tokenContext(user_id))
+    : access_token,
+  token_type,
+  scope,
+  user_id,
+});
 
 class UserRepository {
+  encryptLegacyCredentials() {
+    const credentials = database.get("credentials").value() ?? [];
+    const stored = credentials.map(toStoredCredential);
+    if (JSON.stringify(stored) === JSON.stringify(credentials)) return;
+    database.set("credentials", stored).write();
+  }
+
   save(credential: TiendanubeAuthInterface) {
-    this.createOrUpdate(credential);
+    if (typeof credential.access_token !== "string" || isEncryptedToken(credential.access_token)) {
+      throw new HttpErrorException("Invalid access token").setStatusCode(400);
+    }
+    this.createOrUpdate(toStoredCredential(credential));
   }
 
   findOne(user_id: number) {
@@ -37,13 +55,20 @@ class UserRepository {
       user_id
     );
 
-    if (!store) {
+    let access_token: string | undefined;
+    try {
+      access_token = store && decryptToken(store.access_token as string, tokenContext(store.user_id));
+    } catch {
+      access_token = undefined;
+    }
+
+    if (!store || !access_token) {
       throw new HttpErrorException(
         "Read our documentation on how to authenticate your app"
       ).setStatusCode(404);
     }
 
-    return store;
+    return { ...store, access_token };
   }
 
   private createOrUpdate(data: TiendanubeAuthInterface) {

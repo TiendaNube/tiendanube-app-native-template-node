@@ -4,7 +4,7 @@
 
 This API serves as an example and provides a solution for application authentication and efficient product management within a Nuvemshop/Tiendanube store.
 
-With this API, developers can authenticate their applications and store credentials securely in the `db.json` file. It allows various operations such as randomly inserting new products, deleting existing products, and retrieving the total product count. This API exemplifies seamless integration and robust product management capabilities.
+With this API, developers can authenticate their applications and store credentials encrypted in the `db.json` file. It allows various operations such as randomly inserting new products, deleting existing products, and retrieving the total product count. This API exemplifies seamless integration and robust product management capabilities.
 
 By using this product management API, developers gain insights into Nuvemshop/Tiendanube ecommerce solutions, empowering them to build scalable custom applications for the platform.
 
@@ -40,6 +40,9 @@ CLIENT_EMAIL=
 
 # Set this to the app client secret from the Partner Portal.
 SECRET_KEY=
+
+# Encrypts OAuth tokens stored in db.json
+TOKEN_ENCRYPTION_KEY=<64-hex-characters>
 ```
 The API checks the required variables before listening. For an isolated local test store using Developer Mode, explicitly set `NODE_ENV=development` and `SECRET_KEY=THE_SECRET`. For shared or deployed environments, use the app client secret.
 
@@ -62,26 +65,9 @@ To authenticate your app exclusively through the API Template, regardless of the
 
 This will ensure that when the authentication process is triggered, the app will be redirected to the designated URL, including the necessary `code` query string. The `code` parameter is essential for constructing the body of the POST request to the `https://www.tiendanube.com/apps/authorize/token` authentication API. The server saves the exchanged credentials in the repository. The installation callback returns HTTP 200 with `{"installed": true}` and `Cache-Control: no-store`.
 
-## Using the API with an Existing Access Token
-
-If you already have a valid access token for our APIs, the previous steps do not need to be performed. Simply replace the data in the "credentials" field of the `db.json` file, following the model below.
-
-```ts
-{
-  "credentials": [
-    {
-      "access_token": "af56c0d9f79f37636927e9f6ec32a31ba135a34e",
-      "token_type": "bearer",
-      "scope": "write_products",
-      "user_id": 2099076
-    }
-  ]
-}
-```
-
 ## Limitations and Considerations
 
-- The `db.json` file simply stores the credentials of a store, and when the installation process is repeated, the old object is replaced by the new one.
+- The development-only `db.json` file stores credentials by store ID, with access tokens encrypted with AES-256-GCM using `TOKEN_ENCRYPTION_KEY`, and is created with `0600` permissions. Generate the key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and keep it outside the repository; the API refuses to start without it, and rotating it requires stores to install the app again. Plaintext credentials saved by earlier versions are encrypted in place when the API starts; old copies or backups of the file still hold plaintext tokens, so delete them and revoke those tokens if the file may have been exposed. When the installation process is repeated, the old object is replaced by the new one. Use a protected credential database in production.
 - It is necessary to rename the `.env-example` file to `.env` and configure the environment variables with the requested values; otherwise, it will not work.
 - If you don't change the redirect URL in the Partners Portal to the port where the project is running, it won't be possible to authenticate the app or access the Product API.
 - For the Product API to work, the app must have `Write products` permission. [Learn more about permissions](https://dev.nuvemshop.com.br/en/docs/developer-tools/nuvemshop-api#accessing-the-product-api).
