@@ -46,10 +46,6 @@ class UserRepository {
     return store;
   }
 
-  findFirst(): TiendanubeAuthInterface {
-    return database.get("credentials").value()?.[0];
-  }
-
   private createOrUpdate(data: TiendanubeAuthInterface) {
     const credentials = database.get("credentials").value() ?? [];
     const hasCredentials = this.findValueFromProperty<TiendanubeAuthInterface>(
