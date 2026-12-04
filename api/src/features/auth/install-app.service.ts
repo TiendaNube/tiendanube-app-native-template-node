@@ -18,10 +18,10 @@ class InstallAppService {
 
     const authenticateResponse = await this.authenticateApp(body);
 
-    // This condition will be true when the code has been used or is invalid.
-    if (authenticateResponse.error && authenticateResponse.error_description) {
+    if (authenticateResponse.error || !authenticateResponse.access_token) {
       throw new BadRequestException(
-        authenticateResponse.error as string,
+        authenticateResponse.error ||
+          "The authorization response is missing an access token",
         authenticateResponse.error_description
       );
     }

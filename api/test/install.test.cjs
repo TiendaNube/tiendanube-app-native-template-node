@@ -52,3 +52,51 @@ test("a failed save reaches error handling without acknowledging installation", 
   assert.equal(res.body, undefined);
   assert.equal(res.headers["Cache-Control"], "no-store");
 });
+
+test("installation without an authorization code stops before OAuth or storage", async (t) => {
+  client.post = t.mock.fn();
+  repository.save = t.mock.fn();
+  const res = response();
+  const next = t.mock.fn();
+
+  await AuthenticationController.install({ query: {} }, res, next);
+
+  assert.equal(next.mock.callCount(), 1);
+  assert.equal(next.mock.calls[0].arguments[0].statusCode, 400);
+  assert.equal(client.post.mock.callCount(), 0);
+  assert.equal(repository.save.mock.callCount(), 0);
+  assert.equal(res.body, undefined);
+  assert.equal(res.headers["Cache-Control"], "no-store");
+});
+
+test("a rejected OAuth exchange does not save credentials or acknowledge installation", async (t) => {
+  const failure = new Error("fake OAuth exchange error");
+  client.post = t.mock.fn(async () => { throw failure; });
+  repository.save = t.mock.fn();
+  const res = response();
+  const next = t.mock.fn();
+
+  await AuthenticationController.install({ query: { code: "fake-code" } }, res, next);
+
+  assert.deepEqual(next.mock.calls.map(call => call.arguments), [[failure]]);
+  assert.equal(repository.save.mock.callCount(), 0);
+  assert.equal(res.body, undefined);
+  assert.equal(res.headers["Cache-Control"], "no-store");
+});
+
+test("an OAuth response without a token or with an error is not saved", async (t) => {
+  for (const credentials of [{}, { error: "invalid_grant" }]) {
+    client.post = t.mock.fn(async () => credentials);
+    repository.save = t.mock.fn();
+    const res = response();
+    const next = t.mock.fn();
+
+    await AuthenticationController.install({ query: { code: "fake-code" } }, res, next);
+
+    assert.equal(next.mock.callCount(), 1);
+    assert.equal(next.mock.calls[0].arguments[0].statusCode, 400);
+    assert.equal(repository.save.mock.callCount(), 0);
+    assert.equal(res.body, undefined);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+  }
+});
